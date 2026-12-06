@@ -30,7 +30,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .df b{color:var(--c)}
 #go{margin-top:auto;min-height:56px;border:0;border-radius:14px;font-size:19px;font-weight:800;color:#03121f;background:linear-gradient(90deg,#2fd3ff,#7cf3ff);box-shadow:0 0 24px #2fd3ff66}
 .row{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--dim);white-space:nowrap}
-.row button{min-width:44px;min-height:36px;border-radius:8px;border:1px solid #1b2c4d;background:#0d1a33;color:var(--ink);font-size:15px}
+.row button{min-width:44px;padding:0 8px;min-height:36px;border-radius:8px;border:1px solid #1b2c4d;background:#0d1a33;color:var(--ink);font-size:15px}
 .row output{min-width:44px;text-align:center;color:var(--ink);font-size:14px}
 /* 결과 */
 #res{align-items:center;justify-content:center;background:#060b18e6}
@@ -63,7 +63,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
     <div><h1 id="sTitle">-</h1><div class="meta" id="sMeta"></div></div>
     <div id="diffs"></div>
     <div class="row">속도 <button data-sp="-1">−</button><output id="spv"></output><button data-sp="1">+</button>
-      &nbsp;싱크 <button data-of="-10">−</button><output id="ofv"></output><button data-of="10">+</button>ms</div>
+      &nbsp;싱크 <button data-of="-10">−</button><output id="ofv"></output><button data-of="10">+</button>ms &nbsp;<button id="hitb"></button></div>
     <button id="go">▶ 시작</button>
   </div>
 </div>
@@ -111,6 +111,9 @@ function showSet(){ $("#spv").textContent = speed.toFixed(1); $("#ofv").textCont
 document.querySelectorAll("[data-sp]").forEach(b => b.onclick = () => { speed = Math.min(10, Math.max(1, speed + .5 * b.dataset.sp)); showSet(); });
 document.querySelectorAll("[data-of]").forEach(b => b.onclick = () => { offset += +b.dataset.of; showSet(); });
 showSet();
+let hitOn = localStorage.ac_hit !== "0";
+const hitTxt = () => { $("#hitb").textContent = hitOn ? "타격음 켬" : "타격음 끔"; };
+$("#hitb").onclick = () => { hitOn = !hitOn; localStorage.ac_hit = hitOn ? "1" : "0"; hitTxt(); }; hitTxt();
 
 function scr(id){ document.querySelectorAll(".scr").forEach(e => e.classList.toggle("on", e.id === id)); $("#pause").style.display = id ? "none" : "block"; }
 
@@ -267,15 +270,14 @@ let NB = null, SFX = null;
 function sfxInit(){ if (SFX) return; SFX = ctx.createGain(); SFX.gain.value = .55; SFX.connect(ctx.destination);
   NB = ctx.createBuffer(1, ctx.sampleRate * .08, ctx.sampleRate); const d = NB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3); }
 function sfx(kind){
-  if (!ctx) return; sfxInit(); const t0 = ctx.currentTime;
-  const n = ctx.createBufferSource(); n.buffer = NB; const bp = ctx.createBiquadFilter(); bp.type = "bandpass";
-  bp.frequency.value = kind === "tap" ? 1800 : 3200; bp.Q.value = .9; const g = ctx.createGain();
-  g.gain.setValueAtTime(kind === "tap" ? .25 : .7, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + .07);
-  n.connect(bp); bp.connect(g); g.connect(SFX); n.start(t0);
-  if (kind === "tap") return;
-  const o = ctx.createOscillator(), og = ctx.createGain(); o.type = "triangle";
-  o.frequency.setValueAtTime(kind === "p" ? 1320 : kind === "g" ? 990 : 660, t0); o.frequency.exponentialRampToValueAtTime(kind === "p" ? 660 : 440, t0 + .09);
-  og.gain.setValueAtTime(.32, t0); og.gain.exponentialRampToValueAtTime(.001, t0 + .12); o.connect(og); og.connect(SFX); o.start(t0); o.stop(t0 + .13);
+  // 판정과 상관없이 같은 낮고 짧은 "톡" 한 가지: 음높이 있는 삑 소리 없음, 빈 탭은 소리 없음
+  if (!ctx || !hitOn || kind === "tap") return; sfxInit(); const t0 = ctx.currentTime;
+  const n = ctx.createBufferSource(); n.buffer = NB; const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2200;
+  const g = ctx.createGain(); g.gain.setValueAtTime(.22, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + .035);
+  n.connect(lp); lp.connect(g); g.connect(SFX); n.start(t0);
+  const o = ctx.createOscillator(), og = ctx.createGain(); o.type = "sine";
+  o.frequency.setValueAtTime(170, t0); o.frequency.exponentialRampToValueAtTime(70, t0 + .05);
+  og.gain.setValueAtTime(.35, t0); og.gain.exponentialRampToValueAtTime(.001, t0 + .06); o.connect(og); og.connect(SFX); o.start(t0); o.stop(t0 + .07);
 }
 function down(l){
   if (!G || G.paused) return; G.press[l] = 1; G.rel[l] = 0; const t = now();
