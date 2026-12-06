@@ -29,7 +29,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .df.on{background:color-mix(in srgb,var(--c) 22%,#0d1a33);border-color:var(--c)}
 .df b{color:var(--c)}
 #go{margin-top:auto;min-height:56px;border:0;border-radius:14px;font-size:19px;font-weight:800;color:#03121f;background:linear-gradient(90deg,#2fd3ff,#7cf3ff);box-shadow:0 0 24px #2fd3ff66}
-.row{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--dim);white-space:nowrap}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--dim);white-space:nowrap}
 .row button{min-width:44px;padding:0 8px;min-height:36px;border-radius:8px;border:1px solid #1b2c4d;background:#0d1a33;color:var(--ink);font-size:15px}
 .row output{min-width:44px;text-align:center;color:var(--ink);font-size:14px}
 /* 결과 */
@@ -62,8 +62,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   <div id="side">
     <div><h1 id="sTitle">-</h1><div class="meta" id="sMeta"></div></div>
     <div id="diffs"></div>
-    <div class="row">속도 <button data-sp="-1">−</button><output id="spv"></output><button data-sp="1">+</button>
-      &nbsp;싱크 <button data-of="-10">−</button><output id="ofv"></output><button data-of="10">+</button>ms &nbsp;<button id="hitb"></button></div>
+    <div class="row">속도 <button data-sp="-1">−</button><output id="spv"></output><button data-sp="1">+</button></div>
+    <div class="row">싱크 <button data-of="-10">−</button><output id="ofv"></output><button data-of="10">+</button>ms &nbsp;<button id="hitb"></button></div>
     <button id="go">▶ 시작</button>
   </div>
 </div>
