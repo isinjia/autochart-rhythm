@@ -111,9 +111,11 @@ function showSet(){ $("#spv").textContent = speed.toFixed(1); $("#ofv").textCont
 document.querySelectorAll("[data-sp]").forEach(b => b.onclick = () => { speed = Math.min(10, Math.max(1, speed + .5 * b.dataset.sp)); showSet(); });
 document.querySelectorAll("[data-of]").forEach(b => b.onclick = () => { offset += +b.dataset.of; showSet(); });
 showSet();
-let hitOn = localStorage.ac_hit !== "0";
-const hitTxt = () => { $("#hitb").textContent = hitOn ? "타격음 켬" : "타격음 끔"; };
-$("#hitb").onclick = () => { hitOn = !hitOn; localStorage.ac_hit = hitOn ? "1" : "0"; hitTxt(); }; hitTxt();
+const HITS = ["끔", "하이햇", "박수", "스틱", "드럼", "톡"];
+let hitK = HITS.includes(localStorage.ac_hitk) ? localStorage.ac_hitk : "하이햇";
+const hitTxt = () => { $("#hitb").textContent = "타격음: " + hitK; };
+$("#hitb").onclick = async () => { hitK = HITS[(HITS.indexOf(hitK) + 1) % HITS.length]; localStorage.ac_hitk = hitK; hitTxt();
+  try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); await ctx.resume(); playHit(hitK); } catch(e){} }; hitTxt();
 
 function scr(id){ document.querySelectorAll(".scr").forEach(e => e.classList.toggle("on", e.id === id)); $("#pause").style.display = id ? "none" : "block"; }
 
@@ -269,16 +271,20 @@ function judge(n, kind, t){
 let NB = null, SFX = null;
 function sfxInit(){ if (SFX) return; SFX = ctx.createGain(); SFX.gain.value = .8; SFX.connect(ctx.destination);
   NB = ctx.createBuffer(1, ctx.sampleRate * .08, ctx.sampleRate); const d = NB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3); }
-function sfx(kind){
-  // 판정과 상관없이 같은 낮고 짧은 "톡" 한 가지: 음높이 있는 삑 소리 없음, 빈 탭은 소리 없음
-  if (!ctx || !hitOn || kind === "tap") return; sfxInit(); const t0 = ctx.currentTime;
-  const n = ctx.createBufferSource(); n.buffer = NB; const lp = ctx.createBiquadFilter(); lp.type = "bandpass"; lp.frequency.value = 1100; lp.Q.value = 1.2;   // 폰 스피커가 내는 높이(1kHz 근처)의 나무 두드리는 "톡"
-  const g = ctx.createGain(); g.gain.setValueAtTime(1.2, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + .045);
-  n.connect(lp); lp.connect(g); g.connect(SFX); n.start(t0);
-  const o = ctx.createOscillator(), og = ctx.createGain(); o.type = "sine";
-  o.frequency.setValueAtTime(520, t0); o.frequency.exponentialRampToValueAtTime(260, t0 + .03);
-  og.gain.setValueAtTime(.45, t0); og.gain.exponentialRampToValueAtTime(.001, t0 + .035); o.connect(og); og.connect(SFX); o.start(t0); o.stop(t0 + .04);
+/* 타격음 종류: 버튼으로 돌려 가며 고르고, 고를 때 미리 들려줌 */
+function nz(t0, dur, type, f, q, gain){ const n = ctx.createBufferSource(); n.buffer = NB; const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+  const g = ctx.createGain(); g.gain.setValueAtTime(gain, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + dur); n.connect(fl); fl.connect(g); g.connect(SFX); n.start(t0); n.stop(t0 + dur + .01); }
+function tone(t0, dur, type, f0, f1, gain){ const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+  g.gain.setValueAtTime(gain, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + dur); o.connect(g); g.connect(SFX); o.start(t0); o.stop(t0 + dur + .01); }
+function playHit(k){
+  if (!ctx || k === "끔") return; sfxInit(); const t = ctx.currentTime;
+  if (k === "하이햇"){ nz(t, .045, "highpass", 7000, .7, .9); nz(t, .02, "bandpass", 10000, 1, .5); }
+  else if (k === "박수"){ for (const d of [0, .008, .017]) nz(t + d, .012, "bandpass", 1400, 1.4, 1.1); nz(t + .022, .09, "bandpass", 1300, 1, .8); }
+  else if (k === "스틱"){ nz(t, .025, "bandpass", 2600, 2, 1.2); tone(t, .02, "triangle", 1800, 1600, .25); }
+  else if (k === "드럼"){ tone(t, .09, "sine", 150, 55, .9); nz(t, .03, "highpass", 6000, .7, .45); }
+  else if (k === "톡"){ nz(t, .045, "bandpass", 1100, 1.2, 1.2); tone(t, .035, "sine", 520, 260, .45); }
 }
+function sfx(kind){ if (kind !== "tap") playHit(hitK); }
 function down(l){
   if (!G || G.paused) return; G.press[l] = 1; G.rel[l] = 0; const t = now();
   let best = null;
