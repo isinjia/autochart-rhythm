@@ -121,7 +121,7 @@ async function start(){
   await ctx.resume();
   if (!buf || buf.id !== song.id){ buf = await ctx.decodeAudioData(await (await fetch(song.file)).arrayBuffer()); buf.id = song.id; }
   const notes = song.charts[diff].map(([t, l, len]) => ({t, l, len, hit: 0, held: 0, j: null}));
-  G = {notes, t0: 0, p0: 0, score: 0, combo: 0, maxc: 0, hp: 100, cnt: {p:0, g:0, o:0, m:0}, fx: [], judge: null, press: [0,0,0,0], next: 0, done: false, paused: false};
+  G = {notes, t0: 0, p0: 0, score: 0, combo: 0, maxc: 0, hp: 100, cnt: {p:0, g:0, o:0, m:0}, fx: [], judge: null, press: [0,0,0,0], rel: [0,0,0,0], cb: -9, next: 0, done: false, paused: false};
   play(0); scr(null); loop();
 }
 function play(at){
@@ -199,10 +199,29 @@ function draw(t){
     const y0 = JY + 6, y1 = VH - 6; quad(lx(l, y0) + 4, lx(l + 1, y0) - 4, y0, lx(l, y1) + 4, lx(l + 1, y1) - 4, y1);
     c2.fillStyle = G.press[l] ? "#7cf3ffcc" : "#bfeaff22"; c2.fill(); c2.strokeStyle = "#7cf3ff88"; c2.lineWidth = 1.5; c2.stroke();
   }
-  // 타격 불꽃
-  G.fx = G.fx.filter(f => t - f.t < .3);
-  for (const f of G.fx){ const k = (t - f.t) / .3, x = lx(f.l + .5, JY), r = wAt(JY) / 8 * (0.7 + k);
-    c2.beginPath(); c2.arc(x, JY, r, 0, 7); c2.strokeStyle = `rgba(${f.c},${1 - k})`; c2.lineWidth = 6 * (1 - k) + 1; c2.stroke(); }
+  // 누르는 레인 빛기둥(떼면 0.15초에 걸쳐 사라짐)
+  c2.globalCompositeOperation = "lighter";
+  for (let l = 0; l < 4; l++){
+    const a = G.press[l] ? 1 : (G.rel[l] ? Math.max(0, 1 - (t - G.rel[l]) / .15) : 0); if (a <= 0) continue;
+    const yt = zy(.35); quad(lx(l + .04, yt), lx(l + .96, yt), yt, lx(l + .04, JY), lx(l + .96, JY), JY);
+    const g = c2.createLinearGradient(0, yt, 0, JY); g.addColorStop(0, "rgba(47,211,255,0)"); g.addColorStop(1, `rgba(124,243,255,${.55 * a})`); c2.fillStyle = g; c2.fill();
+  }
+  // 타격 폭발: 번쩍임 + 고리 + 불티
+  G.fx = G.fx.filter(f => t - f.t < .38);
+  for (const f of G.fx){
+    const k = (t - f.t) / .38, x = lx(f.l + .5, JY), R = wAt(JY) / 8, big = f.k === "p" ? 1.25 : 1;
+    const fl = c2.createRadialGradient(x, JY, 0, x, JY, R * 1.6 * big); fl.addColorStop(0, `rgba(255,255,255,${.9 * (1 - k)})`); fl.addColorStop(.35, `rgba(${f.c},${.7 * (1 - k)})`); fl.addColorStop(1, `rgba(${f.c},0)`);
+    c2.fillStyle = fl; c2.beginPath(); c2.arc(x, JY, R * 1.6 * big, 0, 7); c2.fill();
+    c2.beginPath(); c2.ellipse(x, JY, R * (.6 + 1.1 * k) * big, R * (.25 + .45 * k) * big, 0, 0, 7); c2.strokeStyle = `rgba(${f.c},${1 - k})`; c2.lineWidth = 5 * (1 - k) + 1; c2.stroke();
+    c2.fillStyle = `rgba(255,255,255,${1 - k})`;
+    for (const [ang, sp] of f.sp){ const d = R * 1.9 * sp * Math.sqrt(k) * big; c2.beginPath(); c2.arc(x + Math.cos(ang) * d, JY - Math.abs(Math.sin(ang)) * d * .9, 3 * (1 - k) + 1, 0, 7); c2.fill(); }
+    // 판정선 아래 패드 번쩍
+    const y0 = JY + 6, y1 = VH - 6; quad(lx(f.l, y0) + 4, lx(f.l + 1, y0) - 4, y0, lx(f.l, y1) + 4, lx(f.l + 1, y1) - 4, y1); c2.fillStyle = `rgba(${f.c},${.45 * (1 - k)})`; c2.fill();
+  }
+  // 롱노트 누르는 동안 판정선에 계속 불꽃
+  for (let i = G.next; i < G.notes.length && G.notes[i].t < t + .1; i++){ const n = G.notes[i]; if (n.len && n.held === 1){ const x = lx(n.l + .5, JY), R = wAt(JY) / 8 * (.8 + .2 * Math.sin(t * 40));
+    const fl = c2.createRadialGradient(x, JY, 0, x, JY, R); fl.addColorStop(0, "rgba(255,255,255,.8)"); fl.addColorStop(1, "rgba(124,243,255,0)"); c2.fillStyle = fl; c2.beginPath(); c2.arc(x, JY, R, 0, 7); c2.fill(); } }
+  c2.globalCompositeOperation = "source-over";
   hud(t);
 }
 function hud(t){
@@ -227,7 +246,7 @@ function hud(t){
     c2.textAlign = "center"; c2.globalAlpha = 1 - Math.max(0, k - .6) / .4;
     c2.font = `900 italic ${34 * s * sc}px system-ui`; c2.fillStyle = G.judge.col; c2.shadowColor = G.judge.col; c2.shadowBlur = 16;
     c2.fillText(G.judge.txt, CX, VH * .36); c2.shadowBlur = 0;
-    if (G.combo > 1){ c2.font = `800 ${30 * s}px system-ui`; c2.fillStyle = "#ffffff"; c2.fillText(G.combo, CX, VH * .36 + 36 * s); }
+    if (G.combo > 1){ const cb = 1 + .35 * Math.max(0, 1 - (t - G.cb) / .12); c2.font = `800 ${30 * s * cb}px system-ui`; c2.fillStyle = "#ffffff"; c2.fillText(G.combo, CX, VH * .36 + 36 * s); }
     c2.globalAlpha = 1;
   }
   c2.textAlign = "left";
@@ -238,21 +257,36 @@ function rr(x, y, w, h, r){ c2.beginPath(); c2.roundRect ? c2.roundRect(x, y, w,
 const JD = {p:["PERFECT","#7cf3ff","124,243,255",1], g:["GREAT","#a3e635","163,230,53",.7], o:["GOOD","#fbbf24","251,191,36",.4], m:["MISS","#f43f5e","244,63,94",0]};
 function judge(n, kind, t){
   n.j = kind; G.cnt[kind]++; const [txt, col, rgb, w] = JD[kind];
-  if (kind === "m"){ G.combo = 0; G.hp -= 6; } else { G.combo++; G.maxc = Math.max(G.maxc, G.combo); G.hp = Math.min(100, G.hp + (kind === "p" ? 1 : .5)); G.fx.push({l: n.l, t, c: rgb}); if (navigator.vibrate && kind === "p") navigator.vibrate(8); }
+  if (kind === "m"){ G.combo = 0; G.hp -= 6; } else { G.combo++; G.maxc = Math.max(G.maxc, G.combo); G.hp = Math.min(100, G.hp + (kind === "p" ? 1 : .5)); G.fx.push({l: n.l, t, c: rgb, k: kind, sp: Array.from({length: 12}, () => [Math.random() * 6.28, .5 + Math.random()])}); G.cb = t; sfx(kind); if (navigator.vibrate) navigator.vibrate(kind === "p" ? 12 : 6); }
   const total = G.notes.length + G.notes.filter(x => x.len).length;
   G.score += 1000000 / total * w * (1 + Math.min(G.combo, 100) / 1000);
   G.judge = {txt, col, t};
 }
+/* 타격음: 누를 때마다 짧은 탭, 맞히면 또렷한 타격음(판정이 좋을수록 밝게) */
+let NB = null, SFX = null;
+function sfxInit(){ if (SFX) return; SFX = ctx.createGain(); SFX.gain.value = .55; SFX.connect(ctx.destination);
+  NB = ctx.createBuffer(1, ctx.sampleRate * .08, ctx.sampleRate); const d = NB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3); }
+function sfx(kind){
+  if (!ctx) return; sfxInit(); const t0 = ctx.currentTime;
+  const n = ctx.createBufferSource(); n.buffer = NB; const bp = ctx.createBiquadFilter(); bp.type = "bandpass";
+  bp.frequency.value = kind === "tap" ? 1800 : 3200; bp.Q.value = .9; const g = ctx.createGain();
+  g.gain.setValueAtTime(kind === "tap" ? .25 : .7, t0); g.gain.exponentialRampToValueAtTime(.001, t0 + .07);
+  n.connect(bp); bp.connect(g); g.connect(SFX); n.start(t0);
+  if (kind === "tap") return;
+  const o = ctx.createOscillator(), og = ctx.createGain(); o.type = "triangle";
+  o.frequency.setValueAtTime(kind === "p" ? 1320 : kind === "g" ? 990 : 660, t0); o.frequency.exponentialRampToValueAtTime(kind === "p" ? 660 : 440, t0 + .09);
+  og.gain.setValueAtTime(.32, t0); og.gain.exponentialRampToValueAtTime(.001, t0 + .12); o.connect(og); og.connect(SFX); o.start(t0); o.stop(t0 + .13);
+}
 function down(l){
-  if (!G || G.paused) return; G.press[l] = 1; const t = now();
+  if (!G || G.paused) return; G.press[l] = 1; G.rel[l] = 0; const t = now();
   let best = null;
   for (let i = G.next; i < G.notes.length; i++){ const n = G.notes[i]; if (n.t - t > W.o) break; if (n.hit || n.l !== l) continue; if (Math.abs(n.t - t) <= W.o){ best = n; break; } }
-  if (!best) return;
+  if (!best){ sfx("tap"); return; }
   const d = Math.abs(best.t - t); best.hit = 1; judge(best, d <= W.p ? "p" : d <= W.g ? "g" : "o", t);
   if (best.len) best.held = 1;
 }
 function up(l){
-  if (!G) return; G.press[l] = 0; const t = now();
+  if (!G) return; G.press[l] = 0; const t = now(); G.rel[l] = t;
   for (const n of G.notes){ if (n.l === l && n.len && n.held === 1){ const e = n.t + n.len; if (e - t > W.o){ n.held = -1; judge(n, "m", t); } else { n.held = 2; judge(n, "p", t); } } }
 }
 function tick(t){
@@ -289,7 +323,7 @@ addEventListener("keyup", e => { if (KEYS[e.code] != null) up(KEYS[e.code]); });
 
 function pause(){ if (!G || G.paused) return; G.paused = true; G.pt = now(); try { src.onended = null; src.stop(); } catch(e){} scr("pmenu"); }
 $("#pause").onclick = pause;
-$("#resume").onclick = () => { G.paused = false; play(Math.max(0, G.pt - .6)); scr(null); G.press = [0,0,0,0]; };
+$("#resume").onclick = () => { G.paused = false; play(Math.max(0, G.pt - .6)); scr(null); G.press = [0,0,0,0]; G.rel = [0,0,0,0]; };
 $("#retry").onclick = () => { stop(); start(); };
 $("#quit").onclick = () => { stop(); G = null; scr("sel"); };
 $("#go").onclick = start;
