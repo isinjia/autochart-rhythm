@@ -29,7 +29,7 @@ canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
 .df.on{background:color-mix(in srgb,var(--c) 22%,#0d1a33);border-color:var(--c)}
 .df b{color:var(--c)}
 #go{margin-top:auto;min-height:56px;border:0;border-radius:14px;font-size:19px;font-weight:800;color:#03121f;background:linear-gradient(90deg,#2fd3ff,#7cf3ff);box-shadow:0 0 24px #2fd3ff66}
-.row{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--dim)}
+.row{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--dim);white-space:nowrap}
 .row button{min-width:44px;min-height:36px;border-radius:8px;border:1px solid #1b2c4d;background:#0d1a33;color:var(--ink);font-size:15px}
 .row output{min-width:44px;text-align:center;color:var(--ink);font-size:14px}
 /* 결과 */
@@ -43,7 +43,8 @@ canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
 #rot{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:var(--bg);z-index:9;font-size:15px;color:var(--dim)}
 #rot svg{width:84px;height:84px;animation:r 1.8s ease-in-out infinite}
 @keyframes r{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
-@media (orientation:portrait){#rot{display:flex}}
+/* 세로 화면: 곡 목록 위, 난이도·시작 아래로 쌓아서 돌리지 않고 바로 시작 */
+@media (orientation:portrait){#sel{flex-direction:column}#list{flex:1}#side{flex:none;min-width:0}#go{margin-top:4px}}
 #pause{position:fixed;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:44px;height:44px;border-radius:10px;border:1px solid #2fd3ff88;background:#0d1a33cc;display:none;z-index:3}
 #pause:before,#pause:after{content:"";position:absolute;top:12px;width:6px;height:20px;background:var(--line);border-radius:2px}#pause:before{left:13px}#pause:after{right:13px}
 #pmenu{align-items:center;justify-content:center;gap:12px;background:#060b18cc;z-index:4}
@@ -70,7 +71,6 @@ canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
 <div id="pmenu" class="scr"><button id="resume">▶ 계속</button><button id="retry">처음부터</button><button id="quit">☰ 그만</button></div>
 <div id="load" class="scr">불러오는 중…</div>
 <button id="pause" aria-label="일시정지"></button>
-<div id="rot"><svg viewBox="0 0 64 64" fill="none" stroke="#2fd3ff" stroke-width="3"><rect x="20" y="6" width="24" height="52" rx="4"/><circle cx="32" cy="51" r="2"/></svg>가로로 돌려 주세요</div>
 
 <script>
 const DIFF = [["EZ","이지","--ez"],["NM","노멀","--nm"],["HD","하드","--hd"],["VH","베리하드","--vh"]];
@@ -113,7 +113,7 @@ function scr(id){ document.querySelectorAll(".scr").forEach(e => e.classList.tog
 
 async function start(){
   scr("load");
-  try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) await document.documentElement.requestFullscreen(); screen.orientation?.lock?.("landscape").catch(()=>{}); } catch(e){}
+  try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) await document.documentElement.requestFullscreen();  } catch(e){}
   ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
   await ctx.resume();
   if (!buf || buf.id !== song.id){ buf = await ctx.decodeAudioData(await (await fetch(song.file)).arrayBuffer()); buf.id = song.id; }
@@ -135,7 +135,7 @@ function now(){ const t = ctx.currentTime - G.t0 - lat() - offset / 1000; return
 let VW, VH, HY, JY, TOPW, BOTW, CX;
 function size(){
   const r = devicePixelRatio || 1; VW = innerWidth; VH = innerHeight; cv.width = VW * r; cv.height = VH * r; c2.setTransform(r, 0, 0, r, 0, 0);
-  CX = VW / 2; HY = -VH * .02; JY = VH * .80; BOTW = Math.min(VW * .98, VH * 2.3); TOPW = BOTW * .16;
+  const port = VH > VW; CX = VW / 2; HY = port ? VH * .08 : -VH * .02; JY = VH * (port ? .84 : .80); BOTW = Math.min(VW * .98, VH * 2.3); TOPW = BOTW * (port ? .22 : .16);
 }
 addEventListener("resize", size); size();
 const DEPTH = 5.5;                          // 원근 세기
@@ -203,7 +203,7 @@ function draw(t){
   hud(t);
 }
 function hud(t){
-  const s = Math.min(VW, VH * 1.8) / 800, pad = 14;
+  const s = VH > VW ? .85 : Math.max(.62, Math.min(VW, VH * 1.8) / 800), pad = 14;
   // HP 막대(왼쪽 위)
   c2.save(); c2.translate(pad + 4, pad + 2);
   c2.fillStyle = "#0d1a33cc"; c2.strokeStyle = "#2fd3ff99"; c2.lineWidth = 1.5; rr(0, 0, 230 * s, 22 * s, 5); c2.fill(); c2.stroke();

@@ -5,11 +5,12 @@ from thumbify import thumbify, check
 SONGS = [("라스트오리진", "LO_Dawn", "Dawn", 0, "#3b1d5e"), ("라스트오리진", "LO_NotOverToday", "Not over today", 0, "#5e1d2c"),
          ("라스트오리진", "LO_Faucre", "Faucre The Evil Overlord", 1, "#4a0f1f"), ("라스트오리진", "LO_LoverLover", "Lover Lover", 1, "#5e1d4f"),
          ("라스트오리진", "LO_Polaris", "북극성 (Eternity)", 1, "#12305e"),
+         ("소울워커", "Login", "메인 테마", 0, "#16325e"), ("소울워커", "Amaryllis", "Amaryllis 보스 테마", 0, "#4a1d3f"), ("소울워커", "Edgar", "Edgar 보스 테마", 0, "#3f2a12"),
          ("소울워커", "SW_LeeNaBi", "LeeNaBi Theme", 0, "#1d4a5e"), ("소울워커", "SW_Area9", "AREA 9", 0, "#2b2f45"),
          ("소울워커", "SW_Boss1", "Boss Theme No.1", 0, "#4a1d0f"), ("소울워커", "SW_Dipluce", "Dipluce Horizon", 0, "#1d5e3a")]
 out = sys.argv[1]; D = {"songs": []}
 for g, sid, title, vocal, color in SONGS:
-    A = json.load(open(f"out/{sid}.analysis.json")); T = json.load(open(f"out/{sid}.tiers.json")); b = np.array(A["beats"])
+    A = json.load(open(f"out/{sid}.analysis.json")); A.setdefault("duration", 0); T = json.load(open(f"out/{sid}.tiers.json")); b = np.array(A["beats"])
     bpm = 60 / np.median(np.diff(b)); bpm = bpm / 2 if bpm > 180 else bpm
     ch = {}
     for k in ("EZ", "NM", "HD", "VH"):

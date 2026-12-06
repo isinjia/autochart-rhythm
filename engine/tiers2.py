@@ -16,7 +16,7 @@ if np.median(np.diff(b)) < 0.45: b = b[::2]   # 빠른 곡(140BPM 넘게 잡힌 
 CAP_H, CAP_V = float(os.environ.get("CAP_H", 0.3)), float(os.environ.get("CAP_V", 0.7))
 P = np.array(json.load(open(pfile))["notes"])           # [onset, offset, pitch, vel]
 C = np.array(json.load(open(cfile))[song]); ct, cp = C[:, 0], C[:, 1]
-N = [[n["t"], n["lane"], n["len"]] for n in json.load(open(f"out/{song}.MX.json"))["notes"]]
+N = [[n["t"], n["lane"], n["len"]] for n in json.load(open(f"out/{song}.{os.environ.get('NORM', 'MX')}.json"))["notes"]]
 g = np.concatenate([np.linspace(b[i], b[i + 1], 5)[:-1] for i in range(len(b) - 1)] + [b[-1:]])
 q = np.arange(len(g)) % 4
 
