@@ -8,8 +8,8 @@
 :root{--bg:#060b18;--line:#2fd3ff;--ez:#4ade80;--nm:#38bdf8;--hd:#fb923c;--vh:#f43f5e;--ink:#e8f4ff;--dim:#7d93b2}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow:hidden;touch-action:none}
-canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
-.scr{position:fixed;inset:0;display:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.scr{position:absolute;inset:0;display:none}
 .scr.on{display:flex}
 /* 곡 고르기 */
 #sel{flex-direction:row;gap:14px;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left));background:radial-gradient(120% 90% at 50% 120%,#0f3d6e 0%,#060b18 60%)}
@@ -43,9 +43,10 @@ canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
 #rot{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:var(--bg);z-index:9;font-size:15px;color:var(--dim)}
 #rot svg{width:84px;height:84px;animation:r 1.8s ease-in-out infinite}
 @keyframes r{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
-/* 세로 화면: 곡 목록 위, 난이도·시작 아래로 쌓아서 돌리지 않고 바로 시작 */
-@media (orientation:portrait){#sel{flex-direction:column}#list{flex:1}#side{flex:none;min-width:0}#go{margin-top:4px}}
-#pause{position:fixed;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:44px;height:44px;border-radius:10px;border:1px solid #2fd3ff88;background:#0d1a33cc;display:none;z-index:3}
+/* 세로로 들어도 화면 전체를 90도 돌려 가로 화면 그대로 보여 줌 */
+#app{position:fixed;top:0;left:0;width:100vw;height:100vh;height:100dvh;overflow:hidden;transform:translateZ(0)}
+@media (orientation:portrait){#app{width:100vh;width:100dvh;height:100vw;left:100vw;transform-origin:top left;transform:rotate(90deg)}#list{touch-action:pan-x pan-y}}
+#pause{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:44px;height:44px;border-radius:10px;border:1px solid #2fd3ff88;background:#0d1a33cc;display:none;z-index:3}
 #pause:before,#pause:after{content:"";position:absolute;top:12px;width:6px;height:20px;background:var(--line);border-radius:2px}#pause:before{left:13px}#pause:after{right:13px}
 #pmenu{align-items:center;justify-content:center;gap:12px;background:#060b18cc;z-index:4}
 #pmenu button{min-width:120px;min-height:52px;border-radius:12px;border:1px solid #2fd3ff;background:#0f2747;color:var(--ink);font-size:17px;font-weight:700}
@@ -53,6 +54,7 @@ canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
 </style>
 </head>
 <body>
+<div id="app">
 <canvas id="cv"></canvas>
 
 <div id="sel" class="scr on">
@@ -71,6 +73,7 @@ canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
 <div id="pmenu" class="scr"><button id="resume">▶ 계속</button><button id="retry">처음부터</button><button id="quit">☰ 그만</button></div>
 <div id="load" class="scr">불러오는 중…</div>
 <button id="pause" aria-label="일시정지"></button>
+</div>
 
 <script>
 const DIFF = [["EZ","이지","--ez"],["NM","노멀","--nm"],["HD","하드","--hd"],["VH","베리하드","--vh"]];
@@ -132,10 +135,10 @@ function lat(){ const l = ctx && ctx.outputLatency; return (Number.isFinite(l) &
 function now(){ const t = ctx.currentTime - G.t0 - lat() - offset / 1000; return Number.isFinite(t) ? t : (performance.now() - G.p0) / 1000; }
 
 /* ── 원근 하이웨이 ── */
-let VW, VH, HY, JY, TOPW, BOTW, CX;
+let ROT = false, VW, VH, HY, JY, TOPW, BOTW, CX;
 function size(){
-  const r = devicePixelRatio || 1; VW = innerWidth; VH = innerHeight; cv.width = VW * r; cv.height = VH * r; c2.setTransform(r, 0, 0, r, 0, 0);
-  const port = VH > VW; CX = VW / 2; HY = port ? VH * .08 : -VH * .02; JY = VH * (port ? .84 : .80); BOTW = Math.min(VW * .98, VH * 2.3); TOPW = BOTW * (port ? .22 : .16);
+  const r = devicePixelRatio || 1; ROT = innerHeight > innerWidth; VW = ROT ? innerHeight : innerWidth; VH = ROT ? innerWidth : innerHeight; cv.width = VW * r; cv.height = VH * r; c2.setTransform(r, 0, 0, r, 0, 0);
+  const port = false; CX = VW / 2; HY = port ? VH * .08 : -VH * .02; JY = VH * (port ? .84 : .80); BOTW = Math.min(VW * .98, VH * 2.3); TOPW = BOTW * (port ? .22 : .16);
 }
 addEventListener("resize", size); size();
 const DEPTH = 5.5;                          // 원근 세기
@@ -203,7 +206,7 @@ function draw(t){
   hud(t);
 }
 function hud(t){
-  const s = VH > VW ? .85 : Math.max(.62, Math.min(VW, VH * 1.8) / 800), pad = 14;
+  const s = Math.max(.62, Math.min(VW, VH * 1.8) / 800), pad = 14;
   // HP 막대(왼쪽 위)
   c2.save(); c2.translate(pad + 4, pad + 2);
   c2.fillStyle = "#0d1a33cc"; c2.strokeStyle = "#2fd3ff99"; c2.lineWidth = 1.5; rr(0, 0, 230 * s, 22 * s, 5); c2.fill(); c2.stroke();
@@ -273,11 +276,12 @@ function stop(){ try { src && src.stop(); } catch(e){} if (G) G.done = true; can
 
 /* ── 입력: 화면을 세로 4칸으로 나눔(왼손 1·2, 오른손 3·4) ── */
 const touchLane = {};
+function gx(cx, cy){ return ROT ? cy : cx; }
 function laneAt(x){ const w = wAt(JY), x0 = CX - w / 2; let l = Math.floor((x - x0) / (w / 4)); return Math.max(0, Math.min(3, l)); }
-cv.addEventListener("touchstart", e => { e.preventDefault(); for (const tc of e.changedTouches){ const l = laneAt(tc.clientX); touchLane[tc.identifier] = l; down(l); } }, {passive: false});
+cv.addEventListener("touchstart", e => { e.preventDefault(); for (const tc of e.changedTouches){ const l = laneAt(gx(tc.clientX, tc.clientY)); touchLane[tc.identifier] = l; down(l); } }, {passive: false});
 const tend = e => { e.preventDefault(); for (const tc of e.changedTouches){ const l = touchLane[tc.identifier]; if (l != null){ delete touchLane[tc.identifier]; if (!Object.values(touchLane).includes(l)) up(l); } } };
 cv.addEventListener("touchend", tend, {passive: false}); cv.addEventListener("touchcancel", tend, {passive: false});
-cv.addEventListener("mousedown", e => { const l = laneAt(e.clientX); touchLane.m = l; down(l); });
+cv.addEventListener("mousedown", e => { const l = laneAt(gx(e.clientX, e.clientY)); touchLane.m = l; down(l); });
 addEventListener("mouseup", () => { if (touchLane.m != null){ up(touchLane.m); delete touchLane.m; } });
 const KEYS = {KeyD:0, KeyF:1, KeyJ:2, KeyK:3};
 addEventListener("keydown", e => { if (e.repeat) return; if (KEYS[e.code] != null) down(KEYS[e.code]); if (e.code === "Escape" && G && !G.done) pause(); });
