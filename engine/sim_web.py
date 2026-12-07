@@ -3,7 +3,7 @@ import json, sys
 from thumbify import thumbify
 src, out = sys.argv[1:3]
 D = json.load(open(src))
-NEW = [("SW_LeeNaBi", "SoulWorker · LeeNaBi Theme"), ("SW_Area9", "SoulWorker · AREA 9"), ("SW_Boss1", "SoulWorker · Boss Theme No.1"), ("SW_Dipluce", "SoulWorker · Dipluce Horizon")]
+NEW = [("SW_LeeNaBi", "SoulWorker · LeeNaBi Theme"), ("SW_Area9", "SoulWorker · AREA 9"), ("SW_Boss1", "SoulWorker · Boss Theme No.1"), ("SW_Dipluce", "SoulWorker · Dipluce Horizon"), ("FAST_District6", "빠른 곡 · SoulWorker District6 레이드 보스"), ("FAST_Promises", "빠른 곡 · R2Beat PROMISES")]
 have = {s["id"] for s in D["songs"]}
 for sid, title in NEW:
     if sid in have: continue

@@ -14,6 +14,7 @@ A = json.load(open(f"out/{song}.analysis.json")); b = np.array(A["beats"])
 import os
 if np.median(np.diff(b)) < 0.45: b = b[::2]   # 빠른 곡(140BPM 넘게 잡힌 곡)은 반 박자 격자: 16분 칸이 32분이 되지 않게
 CAP_H, CAP_V = float(os.environ.get("CAP_H", 0.3)), float(os.environ.get("CAP_V", 0.7))
+NPS_H, NPS_V = float(os.environ.get("NPS_H", 0)), float(os.environ.get("NPS_V", 0))   # 빠른 곡 시험용: 하드·베리하드 목표 밀도(초당) — 실제 어택이 있는 자리만
 P = np.array(json.load(open(pfile))["notes"])           # [onset, offset, pitch, vel]
 C = np.array(json.load(open(cfile))[song]); ct, cp = C[:, 0], C[:, 1]
 N = [[n["t"], n["lane"], n["len"]] for n in json.load(open(f"out/{song}.{os.environ.get('NORM', 'MX')}.json"))["notes"]]
@@ -126,9 +127,9 @@ def chords_where(cond, ks):
 c8, c16 = adds((0, 2), False), adds((1, 3), True)
 def cap(lst, n):
     lst = sorted(lst, reverse=True)[:max(0, int(n))]; return [k for s, k in lst]
-hard_k = cap([x for x in c8 if x[0] >= 0.5] + [x for x in c16 if x[0] >= 1.1], CAP_H * len(N) * 0.85)
+hard_k = cap([x for x in c8 if x[0] >= 0.5] + [x for x in c16 if x[0] >= 1.1], max(CAP_H * len(N) * 0.85, NPS_H * A["duration"] - len(N)))
 Hd = place(N, hard_k, chords_where(lambda k: isdown(k) and slot[k]["kick"] >= 0.3, list(occ) + hard_k))
-vh_k = cap([x for x in c8 if x[0] >= 0.5] + [x for x in c16 if x[0] >= 0.5], CAP_V * len(N) * 0.75)
+vh_k = cap([x for x in c8 if x[0] >= 0.5] + [x for x in c16 if x[0] >= 0.5], max(CAP_V * len(N) * 0.75, NPS_V * A["duration"] - len(N)))
 VH = place(N, vh_k, chords_where(lambda k: (q[k] == 0 and slot[k]["kick"] >= 0.3) or (q[k] in (0, 2) and len(slot[k]["pitch"]) >= 3 and slot[k]["vel"] >= 0.65), list(occ) + vh_k))
 dur = A["duration"]
 res = {"EZ": E, "NM": N, "HD": Hd, "VH": VH}
