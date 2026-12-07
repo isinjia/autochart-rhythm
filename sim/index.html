@@ -1,0 +1,523 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>자동 채보 비교</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: 테스트 도구지만 게임 화면이 주인공
+   IDEA 리듬게임 연습실의 기기 한 대: 왼쪽 플레이 화면, 오른쪽 조작 패널
+   PICTURE 4레인 플레이필드(정지 상태에서도 채보 일부가 보임)
+   COLOUR 밤 무대 #0f1316, 바깥 레인 산호 #ff6b4a, 안쪽 레인 얼음 #dff0f6, 판정선 노랑 #ffd23f
+   TYPE IBM Plex Sans KR 700 + 400
+   LAYOUT 노트북: 플레이필드 | 패널 2열, 폰: 플레이필드 위 패널 아래 */
+:root{color-scheme:dark;--bg:#0f1316;--panel:#171c21;--line:#2a3138;--ink:#eef3f5;--mute:#9aa7b0;--coral:#ff6b4a;--ice:#dff0f6;--sun:#ffd23f;--ok:#5fd39a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+.wrap{padding-block:18px 28px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px));max-width:1240px;margin:0 auto}
+h1{font-size:clamp(26px,3.4vw,38px);line-height:1.05;letter-spacing:-.02em;margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 16px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start}
+.stage{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;position:relative;height:min(78svh,780px);min-height:460px;background:#0b0e10;border:1px solid var(--line);border-radius:14px;overflow:hidden;touch-action:none}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.panel{display:grid;gap:14px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.box h2{font-size:15px;margin:0 0 10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,.btn{font:inherit;font-weight:600;color:var(--ink);background:#222931;border:1px solid #38424c;border-radius:9px;padding:9px 13px;min-height:42px;cursor:pointer}
+button:hover{border-color:#5a6772}
+button:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+button.on{background:var(--ink);color:#111;border-color:var(--ink)}
+button.go{background:var(--sun);color:#111;border-color:var(--sun)}
+button:disabled{opacity:.45;cursor:default}
+select,input[type=text],textarea{font:16px "IBM Plex Sans KR",sans-serif;color:var(--ink);background:#0f1316;border:1px solid #38424c;border-radius:8px;padding:8px}
+textarea{width:100%;min-height:56px;resize:vertical}
+input[type=range]{accent-color:var(--sun);width:100%}
+label.k{display:grid;gap:4px;color:var(--mute);font-size:13px}
+.file{display:block;border:1px dashed #4a5560;border-radius:10px;padding:12px;text-align:center;color:var(--mute);cursor:pointer}
+.file.ok{border-style:solid;border-color:var(--ok);color:var(--ink)}
+.file input{display:none}
+.stars{display:flex;gap:6px}
+.stars button{min-width:42px;padding:6px}
+.q{margin:10px 0 4px;font-size:13px;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.tl{height:54px;position:relative;margin-top:8px}
+.tl canvas{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:13px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.saved{color:var(--ok);font-size:13px}
+@media(max-width:860px){.main{display:flex;flex-direction:column;align-items:stretch;gap:12px}.panel{display:contents}#chartBox{order:1}.stage{order:2;height:72svh;min-height:420px}#rateBox{order:3}#songBox{order:0}#revealBox{order:5}.box{padding:12px}.sub,.kb,#chartBox .note,#chartBox h2{display:none}h1{font-size:22px;margin-bottom:8px}.wrap{padding-block:10px 24px}#chartBox button{min-height:40px;padding:6px 11px}#chartBox .row{gap:6px;margin-top:6px!important}.k{font-size:12px}}
+</style>
+
+<div class="wrap">
+  <h1>자동 채보 비교</h1>
+  <p class="sub">같은 곡의 채보 세 개를 이름을 가린 채 쳐 보고 점수를 매깁니다.</p>
+  <div class="main">
+    <div class="stage" id="stage"><canvas id="cv"></canvas></div>
+    <div class="panel">
+      <div class="box" id="songBox">
+        <h2>곡</h2>
+        <div class="row"><select id="song" aria-label="곡 선택" style="flex:1"></select></div>
+        <label class="file" id="fileBox" style="margin-top:10px"><input type="file" id="file" accept="audio/*"><span id="fileTxt">곡 파일 열기 (또는 여기로 끌어 놓기)</span></label>
+      </div>
+      <div class="box" id="chartBox">
+        <h2>채보 고르기</h2>
+        <div class="row" id="charts"></div>
+        <div id="mxBox" hidden style="margin-top:8px;font-size:13px;line-height:1.5;color:var(--mute)"><div id="mxKinds" hidden><b style="color:#22d3ee">하늘</b> 이어지는 음 · <b style="color:#4ade80">초록</b> 곡 전용 학습 · <b style="color:#facc15">노랑</b> 선율 흐름 · <b style="color:#fb923c">주황</b> 롱노트로 바꿈 · <b style="color:#f472b6">분홍</b> 전사 모델 투표</div><div id="mxLegend"><b style="color:#4ade80">초록</b> 더한 노트 · <b style="color:#b48cff">보라</b> 옮긴 노트 · <b style="color:#ff9a8a">점선</b> 지운 노트</div><div style="margin-top:4px"><span id="mxWhat">최신 채보에서 바뀐 곳</span>으로 가기 (누르면 3초 앞부터)</div><div class="row" id="mxJump" style="margin-top:4px;flex-wrap:wrap;gap:6px"></div></div>
+        <button id="oldToggle" hidden style="margin-top:8px;background:none;border:0;padding:4px 0;color:var(--mute);font-size:13px;text-decoration:underline">이전 채보 보기</button>
+        <div class="row" style="margin-top:10px">
+          <button class="go" id="play">플레이<span class="kb"> (Space)</span></button>
+          <button id="auto">자동 재생 (노트 소리)</button>
+          <button id="stop">정지<span class="kb"> (Esc)</span></button>
+        </div>
+        <div class="row" style="margin-top:8px"><button id="rec">주인공 따라 치기 (녹음)</button></div>
+        <p id="recTxt" style="font-size:13px;color:var(--mute);margin:6px 0 0">채보가 주인공을 못 따라가는 곳에서 쓰세요. 시작 위치를 맞추고 누른 뒤, 주인공 소리가 날 때마다 화면을 탭하고, 끝나면 정지를 누르면 저장돼요.</p>
+        <div id="tapBox" hidden style="margin-top:6px"><textarea id="tapOut" readonly rows="3" style="width:100%;box-sizing:border-box;font:12px ui-monospace,monospace;background:#0b0e10;color:#cfd8dd;border:1px solid #2a3238;border-radius:8px;padding:8px"></textarea><div class="row" style="margin-top:6px"><button id="tapCopy">탭 기록 복사</button></div></div>
+        <label class="k" style="display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:600"><input type="checkbox" id="mob" style="width:20px;height:20px"> 두 손가락 채보 (왼손 1·2, 오른손 3·4)</label>
+        <label class="k" style="display:flex;align-items:center;gap:8px;margin-top:6px;font-weight:600"><input type="checkbox" id="pOnly" style="width:20px;height:20px"> 분리한 피아노 소리만 듣기</label>
+        <p class="note">PC: D F J K 키 · 휴대폰: 레인을 손가락으로 누르기 · 화면을 탭하면 시작</p>
+        <div class="row" style="margin-top:10px;align-items:center;gap:6px"><span class="k" style="margin-right:auto">시작 위치 <b id="seekv" style="color:var(--ink)"></b></span><button data-sk="0">처음</button><button data-sk="-10">−10초</button><button data-sk="10">+10초</button><button data-sk="30">+30초</button></div>
+        <div class="row" style="margin-top:8px;gap:14px">
+          <label class="k" style="flex:1">배속 <span id="spdv"></span><input type="range" id="spd" min="1" max="10" step="0.5" value="5"></label>
+          <label class="k" style="flex:1">싱크 <span id="offv"></span> <button type="button" id="off0" style="padding:2px 8px;font-size:12px;margin-left:6px">0으로</button><input type="range" id="off" min="-150" max="150" step="5" value="0"></label>
+        </div>
+      </div>
+      <div class="box" id="rateBox">
+        <h2>점수 매기기 · <span id="rateName"></span></h2>
+        <div class="q">주인공 소리를 잘 따라가나요?</div>
+        <div class="stars" id="sLead"></div>
+        <div class="q">치기 편하고 자연스러운가요?</div>
+        <div class="stars" id="sFeel"></div>
+        <div class="q">한 줄 메모 (어색한 구간 등)</div>
+        <textarea id="memo" maxlength="400"></textarea>
+        <div class="row" style="margin-top:8px"><button id="save">저장</button><span class="saved" id="savedTxt"></span></div>
+      </div>
+      <div class="box" id="revealBox">
+        <h2>정답 공개</h2>
+        <div class="row"><button id="reveal">어느 채보가 어느 방식인지 보기</button></div>
+        <div id="revealOut" hidden>
+          <p class="note" id="revealTxt"></p>
+          <div class="tl"><canvas id="tl"></canvas></div>
+          <div class="legend" id="legend"></div>
+          <div class="row" style="margin-top:10px" id="extra"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const LEAD_COL = {vocals:'#ffd23f', other:'#7cc7ff', bass:'#b892ff', drums:'#ff6b4a'};
+const LEAD_KO = {vocals:'보컬', other:'멜로디 악기', bass:'베이스', drums:'드럼'};
+const METHOD_KO = {A:'A · 모델(곡 전체 입력)', B:'B · 모델(주인공 소리만 입력)', C:'C · 규칙 방식(주인공 소리 추적)'};
+const KEYS = ['KeyD','KeyF','KeyJ','KeyK'];
+const WIN = {p:.042, g:.085, o:.13};
+let DATA = null, song = null, chartKey = null, audioBuf = null, ctx = null;
+let G = null, pressed = [0,0,0,0], fx = [], judgeTxt = null;
+let speed = 5, offset = 0, revealed = false;
+const store = (k,v) => { try { if (v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); } catch(e) { return null; } };
+speed = +(store('spd')||5); offset = +(store('off')||0);
+$('#spd').value = speed; $('#off').value = offset;
+const showSet = () => { $('#spdv').textContent = speed + 'x'; $('#offv').textContent = (offset>0?'+':'') + offset + 'ms'; };
+showSet();
+$('#spd').oninput = e => { speed = +e.target.value; store('spd', speed); showSet(); };
+$('#off').oninput = e => { offset = +e.target.value; store('off', offset); showSet(); };
+$('#off0').onclick = e => { e.preventDefault(); offset = 0; $('#off').value = 0; store('off', 0); showSet(); };
+
+// ---------- 데이터 ----------
+fetch('charts.json').then(r => r.json()).then(d => {
+  DATA = d;
+  $('#song').innerHTML = d.songs.map((s,i) => `<option value="${i}">${esc(s.title)}</option>`).join('');
+  pickSong(0);
+}).catch(() => { $('#fileTxt').textContent = '채보 데이터를 불러오지 못했습니다'; });
+$('#song').onchange = e => pickSong(+e.target.value);
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function pickSong(i){
+  stop(); song = DATA.songs[i]; audioBuf = null; pianoBuf = null; revealed = false; if (!song.pianoFile && $('#pOnly').checked) { $('#pOnly').checked = false; pOnly = false; } $('#pOnly').parentElement.style.display = song.pianoFile ? 'flex' : 'none';
+  $('#revealOut').hidden = true; $('#reveal').textContent = '어느 채보가 어느 방식인지 보기';
+  $('#fileBox').classList.remove('ok');
+  $('#fileTxt').textContent = `"${song.file}" 파일 열기 (또는 끌어 놓기)`;
+  const keys = song.blind.map(b => b.key);
+  $('#charts').innerHTML = (song.charts.MR2 ? `<button data-k="MR2">오른손 멜로디 · 연주 참고</button>` : '') + (song.charts.EZ ? `<button data-k="EZ">이지</button>` : '') + (song.charts.ZX ? `<button data-k="ZX">노멀 (기본)</button>` : '') + (song.charts.MX ? `<button data-k="MX">${song.charts.ZX ? '이전 기본' : song.charts.HD ? '노멀 (기본)' : '혼합 채보 (기본)'}</button>` : '') + (song.charts.LX ? `<button data-k="LX">노멀 · 주인공 강화</button>` : '') + (song.charts.TX ? `<button data-k="TX">노멀 · 음색+반복</button>` : '') + (song.charts.UX ? `<button data-k="UX">노멀 · 음색+반복 2</button>` : '') + (song.charts.VX ? `<button data-k="VX">노멀 · 이어짐+학습+롱노트</button>` : '') + (song.charts.WX ? `<button data-k="WX">노멀 · 모델 투표</button>` : '') + (song.charts.YX ? `<button data-k="YX">노멀 · 레인 펼침</button>` : '') + (song.charts.HD ? `<button data-k="HD">하드</button>` : '') + (song.charts.VH ? `<button data-k="VH">베리하드</button>` : '') + (song.charts.MF ? `<button data-k="MF">${song.charts.ZX ? '최신 채보' : '이전 기본'}</button>` : '') + (song.charts.AI ? `<button data-k="AI">학습 모델 채보</button>` : '') + (song.charts.ML ? `<button data-k="ML">연주 참고 + 92~102초 채움</button>` : '') + (song.charts.MR3 ? `<button data-k="MR3">오른손 멜로디 · 연주 2개 참고</button>` : '') + (song.charts.MR4 ? `<button data-k="MR4">오른손 멜로디 · 커버 영상 기준</button>` : '') + (song.charts.MR ? `<button data-k="MR">오른손 멜로디 · 규칙</button>` : '') + (song.charts.MV2 ? `<button data-k="MV2">영상 없이 · 악보 학습</button>` : '') + (song.charts.MV ? `<button data-k="MV">영상 없이 · 학습(이전)</button>` : '') + (song.charts.MH ? `<button data-k="MH">양손 · 정밀</button>` : '') + (song.charts.M ? `<button data-k="M">이전</button>` : '') + song.blind.map((b,j) => `<button data-k="${b.key}">채보 ${j+1}</button>`).join('');
+  $('#charts').querySelectorAll('button').forEach(b => b.onclick = () => pickChart(b.dataset.k));
+  // 최신 채보(MF)만 보이고 나머지는 '이전 채보 보기'를 눌러야 나온다
+  const latest = !!song.charts.MF, tg = $('#oldToggle'); let showOld = false;
+  const VIS = song.charts.ZX ? ['ZX','MX','EZ','HD','VH'] : ['MX','MF','EZ','HD','VH'];
+  const applyOld = () => { $('#charts').querySelectorAll('button').forEach(b => b.hidden = latest && !showOld && !VIS.includes(b.dataset.k)); $('#revealBox').hidden = latest && !showOld; tg.hidden = !latest || [...$('#charts').querySelectorAll('button')].filter(b => !VIS.includes(b.dataset.k)).length < 1; tg.textContent = showOld ? '이전 채보 숨기기' : '이전 채보 보기'; };
+  tg.onclick = () => { showOld = !showOld; applyOld(); if (!showOld) pickChart(song.charts.ZX ? 'ZX' : song.charts.MX ? 'MX' : 'MF'); };
+  applyOld();
+  pickChart(song.charts.ZX ? 'ZX' : song.charts.MX ? 'MX' : song.charts.MF ? 'MF' : song.charts.MR2 ? 'MR2' : song.charts.MR ? 'MR' : song.charts.MH ? 'MH' : song.charts.M ? 'M' : keys[0]);
+  seek = 0; showSeek();
+  autoLoad();
+}
+async function autoLoad(){
+  const s = song;
+  $('#fileTxt').textContent = '곡 불러오는 중…';
+  try {
+    const r = await fetch(s.file); if (!r.ok) throw 0;
+    const buf = await r.arrayBuffer();
+    ctx = ctx || new AudioContext();
+    const ab = await ctx.decodeAudioData(buf);
+    if (song !== s) return;
+    audioBuf = ab; $('#fileBox').classList.add('ok');
+    $('#fileTxt').textContent = `${s.file} · ${Math.round(ab.duration)}초 · 준비됨`;
+  } catch(e) { if (song === s) $('#fileTxt').textContent = `"${s.file}" 파일 열기 (또는 끌어 놓기)`; }
+}
+function chartName(k){
+  const j = song.blind.findIndex(b => b.key === k);
+  if (j >= 0) return revealed ? `채보 ${j+1} (${METHOD_KO[song.blind[j].method]})` : `채보 ${j+1}`;
+  return ({M:'이전', MH:'양손 · 정밀', MR:'오른손 멜로디 · 규칙', MR2:'오른손 멜로디 · 연주 참고', MR3:'오른손 멜로디 · 연주 2개 참고', MR4:'오른손 멜로디 · 커버 영상 기준', MV:'영상 없이 · 학습(이전)', MV2:'영상 없이 · 악보 학습', ML:'연주 참고 + 92~102초 채움', MF: song.charts.ZX ? '최신 채보' : '이전 기본', AI:'학습 모델 채보', MX: song.charts.ZX ? '이전 기본' : song.charts.HD ? '노멀' : '혼합 채보', EZ:'이지', HD:'하드', VH:'베리하드', LX:'노멀 · 주인공 강화', TX:'노멀 · 음색+반복', UX:'노멀 · 음색+반복 2', VX:'노멀 · 이어짐+학습+롱노트', WX:'노멀 · 모델 투표', YX:'노멀 · 레인 펼침', ZX:'노멀'})[k] || k;
+}
+function pickChart(k){
+  stop(); chartKey = k;
+  document.querySelectorAll('#charts button,#extra button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+  $('#rateName').textContent = chartName(k);
+  $('#rateBox').hidden = !song.blind.some(b => b.key === k);
+  loadRating();
+  showMx();
+}
+// 혼합 채보: 최신 채보에서 바뀐 노트를 색으로 보이고, 바뀐 곳으로 바로 갈 수 있게 한다
+function diffOf(){ return chartKey === 'MX' ? song.mx : ['LX','TX','UX','VX','WX','YX'].includes(chartKey) ? song[chartKey.toLowerCase()] : null; }
+function showMx(){
+  const D = diffOf(); const on = !!D; $('#mxBox').hidden = !on; if (!on) return;
+  D._A = D._A || new Set(D.add.map(t => Math.round(t*1000))); D._M = D._M || new Set(D.mov.map(t => Math.round(t*1000)));
+  $('#mxWhat').textContent = chartKey === 'LX' ? '노멀(혼합)에서 바뀐 곳' : chartKey === 'TX' ? '주인공 강화에서 바뀐 곳' : chartKey === 'UX' ? '음색+반복에서 바뀐 곳' : chartKey === 'VX' ? '음색+반복 2에서 바뀐 곳' : chartKey === 'WX' ? '이어짐+학습+롱노트에서 바뀐 곳' : chartKey === 'YX' ? '모델 투표에서 옮긴 곳' : chartKey === 'ZX' ? '레인 펼침에서 뺀 곳' : '최신 채보에서 바뀐 곳';
+  $('#mxKinds').hidden = !D.kind; $('#mxLegend').hidden = !!D.kind;
+  const ts = [...D.add, ...D.mov, ...D.del.map(d => d[0]), ...(D.kind ? Object.entries(D.kind).filter(e => e[1] === 'hold').map(e => +e[0]/1000) : [])].sort((a,b) => a-b), groups = [];
+  for (const t of ts) { if (!groups.length || t - groups[groups.length-1].e > 2) groups.push({s:t, e:t, n:1}); else { groups[groups.length-1].e = t; groups[groups.length-1].n++; } }
+  $('#mxJump').innerHTML = groups.map(g => `<button data-s="${Math.max(0, Math.floor(g.s) - 3)}" style="padding:6px 10px;font-size:13px">${Math.floor(g.s/60)}:${String(Math.floor(g.s%60)).padStart(2,'0')}${g.n > 1 ? ' ×' + g.n : ''}</button>`).join('');
+  $('#mxJump').querySelectorAll('button').forEach(b => b.onclick = () => { seek = +b.dataset.s; showSeek(); });
+}
+let pianoBuf = null, pOnly = false, seek = 0;
+const showSeek = () => { $('#seekv').textContent = Math.floor(seek/60) + ':' + String(seek%60).padStart(2,'0'); };
+document.querySelectorAll('[data-sk]').forEach(b => b.onclick = () => { const d = +b.dataset.sk; seek = d === 0 ? 0 : Math.max(0, Math.min(Math.floor((song ? song.duration : 180) - 15), seek + d)); showSeek(); });
+let mob = matchMedia('(pointer:coarse)').matches;
+const ck = k => (mob && song.charts[k + '-m']) ? k + '-m' : k;
+const notesOf = k => song.charts[ck(k)].map(n => ({t:n[0], lane:n[1], len:n[2]}));
+
+$('#pOnly').onchange = async e => {
+  stop(); pOnly = e.target.checked;
+  if (pOnly && !pianoBuf && song.pianoFile) {
+    $('#fileTxt').textContent = '피아노 소리 불러오는 중…';
+    try { ctx = ctx || new AudioContext(); pianoBuf = await ctx.decodeAudioData(await (await fetch(song.pianoFile)).arrayBuffer()); $('#fileTxt').textContent = '피아노 소리만 · 준비됨'; }
+    catch(_) { $('#fileTxt').textContent = '피아노 소리를 못 불러왔어요'; }
+  }
+};
+$('#mob').checked = mob;
+$('#mob').onchange = e => { stop(); mob = e.target.checked; loadRating(); };
+
+// ---------- 곡 파일 ----------
+async function openFile(f){
+  if (!f) return;
+  $('#fileTxt').textContent = '불러오는 중…';
+  try {
+    ctx = ctx || new AudioContext();
+    audioBuf = await ctx.decodeAudioData(await f.arrayBuffer());
+    $('#fileBox').classList.add('ok');
+    $('#fileTxt').textContent = `${f.name} · ${Math.round(audioBuf.duration)}초`;
+    if (Math.abs(audioBuf.duration - song.duration) > 3) $('#fileTxt').textContent += ' · 길이가 분석한 곡과 달라요';
+  } catch(e) { $('#fileTxt').textContent = '이 파일은 열 수 없어요'; }
+}
+$('#file').onchange = e => openFile(e.target.files[0]);
+const st = $('#stage'), fb = $('#fileBox');
+[st, fb].forEach(el => { el.addEventListener('dragover', e => e.preventDefault()); el.addEventListener('drop', e => { e.preventDefault(); openFile(e.dataTransfer.files[0]); }); });
+
+// ---------- 플레이 ----------
+async function start(auto, rec){
+  if (!song || !chartKey) return;
+  if (!audioBuf) { $('#fileTxt').textContent = `먼저 "${song.file}" 파일을 열어 주세요`; $('#fileBox').focus?.(); return; }
+  stop();
+  try { await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 500))]); } catch(e) {}
+  const src = ctx.createBufferSource(); src.buffer = (pOnly && pianoBuf) || audioBuf; src.connect(ctx.destination);
+  const lead = 1.5, t0 = ctx.currentTime + lead - seek;
+  src.start(t0 + seek, seek);
+  const notes = rec ? [] : notesOf(chartKey).filter(n => n.t >= seek).map(n => ({...n, done:false, hold:false, res:null}));
+  if (innerWidth < 860) st.scrollIntoView({block:'end'});
+  let tick = null, tb = null;
+  if (auto) {
+    try {
+      tick = ctx.createGain(); tick.gain.value = .5; tick.connect(ctx.destination);
+      const sr = ctx.sampleRate; tb = ctx.createBuffer(1, Math.round(sr*.03), sr); const d = tb.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.sin(2*Math.PI*1800*i/sr) * Math.exp(-i/(sr*.006));
+    } catch(e) { tick = null; }
+  }
+  const last = notes.length ? Math.max(...notes.map(n => n.t + n.len)) : seek;
+  G = {src, t0, tick, tb, ti:0, notes, auto, score:0, combo:0, max:0, cnt:{p:0,g:0,o:0,m:0}, offs:[], end:rec ? audioBuf.duration : Math.min(audioBuf.duration, last + 2), rec:rec ? [] : null, seek0:seek, over:false, c0:ctx.currentTime, p0:performance.now()};
+}
+// 자동 재생의 노트 소리: 한꺼번에 예약하지 않고 0.4초 앞까지만 조금씩 예약한다
+function scheduleTicks(){
+  if (!G || G.over || !G.tick) return;
+  const horizon = ctx.currentTime + .4;
+  while (G.ti < G.notes.length) {
+    const n = G.notes[G.ti], at = G.t0 + n.t + offset/1000;
+    if (at > horizon) break;
+    if (at >= ctx.currentTime) { try { const b = ctx.createBufferSource(); b.buffer = G.tb; b.connect(G.tick); b.start(at); } catch(e) {} }
+    G.ti++;
+  }
+}
+function stop(){ if (G && !G.over) { saveTaps(G); try { G.src.stop(); } catch(e){} try { G.tick && G.tick.disconnect(); } catch(e){} } if (G) G.over = true; }
+// 일부 안드로이드 앱 화면은 outputLatency 를 엉뚱하게 큰 값(무한대 등)으로 알려 줘서 시계가 멈춰 보였다: 0~0.4초 안의 값만 믿는다
+function lat(){ const l = ctx && ctx.outputLatency; return (Number.isFinite(l) && l > 0 && l < .4) ? l : 0; }
+function now(){ if (!G) return 0; const t = ctx.currentTime - G.t0 - lat() - (Number.isFinite(offset) ? offset : 0)/1000; return Number.isFinite(t) ? t : (performance.now() - G.p0)/1000 - 1.5 + G.seek0; }
+$('#play').onclick = () => start(false);
+$('#auto').onclick = () => start(true);
+$('#rec').onclick = () => start(false, true);
+// 주인공 따라 치기: 사용자가 주인공 소리에 맞춰 친 시각을 저장한다 (채보를 그 소리에 맞추는 데 씀)
+const tapText = r => `TAP ${r.song} ${r.start} ${r.sync} | ` + r.taps.map(x => Math.round((Array.isArray(x) ? x[0] : x) * 100)).join(' ');
+function showTaps(r){ $('#tapBox').hidden = false; $('#tapOut').value = tapText(r); }
+async function uploadTaps(id, r){
+  const flat = {kind:'taps', song:r.song, chart:r.chart, start:r.start, end:r.end, sync:r.sync, at:r.at, n:r.taps.length, text:tapText(r)};
+  if (!db || !uid) return 'no_db';
+  try { await db.collection('ratings').doc(id).set(flat); return ''; } catch(e) { return String(e && (e.code || e.message) || 'error'); }
+}
+async function saveTaps(g){
+  if (!g || !g.rec || g.tapsSaved) return; g.tapsSaved = true;
+  if (!g.rec.length) { $('#recTxt').textContent = '탭이 없어서 저장하지 않았어요.'; return; }
+  const rec = {song:song.id, chart:ck(chartKey), start:g.seek0, end:+now().toFixed(2), taps:g.rec.map(x => x[0]), sync:offset, at:new Date().toISOString()};
+  const id = `taps__${uid || 'local'}__${song.id}__${Date.now()}`;
+  store('t_' + id, JSON.stringify(rec)); showTaps(rec);
+  const err = await uploadTaps(id, rec);
+  if (!err) { store('t_' + id, JSON.stringify({...rec, up:1})); $('#recTxt').textContent = `탭 ${rec.taps.length}번을 저장했어요 (${Math.floor(rec.start)}초~${Math.floor(rec.end)}초). 대화창에 "쳤어"라고 알려 주세요.`; }
+  else $('#recTxt').textContent = `탭 ${rec.taps.length}번을 쳤는데 자동 저장이 안 됐어요 (${err}). 아래 "탭 기록 복사"를 눌러 대화창에 붙여 주세요.`;
+}
+$('#tapCopy').onclick = async () => {
+  const el = $('#tapOut'); el.focus(); el.select();
+  let ok = false; try { await navigator.clipboard.writeText(el.value); ok = true; } catch(e) { try { ok = document.execCommand('copy'); } catch(_) {} }
+  $('#tapCopy').textContent = ok ? '복사했어요 · 대화창에 붙여 주세요' : '글자를 길게 눌러 직접 복사해 주세요';
+};
+// 전에 친 기록이 이 브라우저에 남아 있으면 보여 주고, 저장이 안 됐던 것은 다시 올려 본다
+async function recoverTaps(){
+  let keys = []; try { keys = Object.keys(localStorage).filter(k => k.startsWith('t_taps__')).sort((a,b) => +a.split('__').pop() - +b.split('__').pop()); } catch(e) {}
+  if (!keys.length) return;
+  let last = null, res = [];
+  for (const k of keys) { let r = null; try { r = JSON.parse(store(k)); } catch(e) {} if (!r || !r.taps) continue; last = r;
+    if (!r.up) { const err = await uploadTaps(k.slice(2), r); res.push(err); if (!err) store(k, JSON.stringify({...r, up:1})); } }
+  if (last) { showTaps(last); const bad = res.filter(x => x);
+    if (res.length) $('#recTxt').textContent = bad.length ? `전에 친 탭 기록의 자동 저장이 안 됐어요 (${bad[0]}). 아래 "탭 기록 복사"를 눌러 대화창에 붙여 주세요.` : `전에 친 탭 기록 ${res.length}개를 저장했어요. 대화창에 "올렸어"라고 알려 주세요.`; }
+}
+
+$('#stop').onclick = () => { stop(); G = null; };
+function judge(n, d){
+  const a = Math.abs(d), k = a <= WIN.p ? 'p' : a <= WIN.g ? 'g' : a <= WIN.o ? 'o' : 'm';
+  G.cnt[k]++; if (k === 'm') G.combo = 0; else { G.combo++; G.max = Math.max(G.max, G.combo); }
+  if (k !== 'm') G.offs.push(d);
+  judgeTxt = {k, at:performance.now()};
+  if (k !== 'm') fx.push({lane:n.lane, at:performance.now()});
+}
+function press(l){
+  pressed[l] = 1;
+  if (!G || G.over || G.auto) return;
+  const t = now();
+  if (G.rec) { G.rec.push([+t.toFixed(3), l]); fx.push({lane:l, at:performance.now()}); return; }
+  let best = null;
+  for (const n of G.notes) { if (n.done || n.lane !== l) continue; if (n.t - t > WIN.o) break; if (Math.abs(n.t - t) <= WIN.o) { best = n; break; } }
+  if (!best) return;
+  best.done = true; judge(best, t - best.t);
+  if (best.len > 0) best.hold = true;
+}
+function release(l){
+  pressed[l] = 0;
+  if (!G || G.over || G.auto) return;
+  const t = now();
+  for (const n of G.notes) if (n.hold && n.lane === l) { n.hold = false; if (t < n.t + n.len - .12) { G.cnt.m++; G.combo = 0; judgeTxt = {k:'m', at:performance.now()}; } else judge(n, 0); }
+}
+addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('textarea,input,select')) return;
+  const l = KEYS.indexOf(e.code);
+  if (l >= 0) { e.preventDefault(); if (!e.repeat) press(l); return; }
+  if (e.code === 'Space') { e.preventDefault(); start(false); }
+  if (e.code === 'Escape') { stop(); G = null; }
+});
+addEventListener('keyup', e => { const l = KEYS.indexOf(e.code); if (l >= 0) release(l); });
+const ptr = new Map();
+function laneAt(x){ const r = st.getBoundingClientRect(), B = board(r.width); return Math.floor((x - r.left - B.x) / B.lw); }
+st.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (!G || G.over) { if (audioBuf) start(false); return; }
+  let l = laneAt(e.clientX); l = Math.max(0, Math.min(3, l));
+  try { st.setPointerCapture(e.pointerId); } catch(_) {}
+  ptr.set(e.pointerId, l); press(l);
+});
+['pointerup','pointercancel','lostpointercapture'].forEach(ev => st.addEventListener(ev, e => { if (ptr.has(e.pointerId)) { const l = ptr.get(e.pointerId); ptr.delete(e.pointerId); if (![...ptr.values()].includes(l)) release(l); } }));
+['pointerup','touchend','click'].forEach(ev => addEventListener(ev, () => { if (ctx && ctx.state !== 'running') ctx.resume(); }, true));
+['contextmenu','touchstart','touchmove','gesturestart','dblclick'].forEach(ev => st.addEventListener(ev, e => e.preventDefault(), {passive:false}));
+
+// ---------- 그리기 ----------
+const cv = $('#cv'), g2 = cv.getContext('2d');
+function board(W){ const lw = Math.min(96, (W - 32) / 4); return {lw, x:(W - lw*4)/2, w:lw*4}; }
+function fit(c){ const r = c.getBoundingClientRect(), dpr = devicePixelRatio || 1; if (c.width !== Math.round(r.width*dpr) || c.height !== Math.round(r.height*dpr)) { c.width = Math.round(r.width*dpr); c.height = Math.round(r.height*dpr); } c.getContext('2d').setTransform(dpr,0,0,dpr,0,0); return r; }
+const laneCol = l => (l === 0 || l === 3) ? '#ff6b4a' : '#dff0f6';
+let drawErr = '';
+function draw(){
+  try { drawFrame(); drawErr = ''; } catch(e) { drawErr = String(e && e.message || e); }
+  requestAnimationFrame(draw);
+}
+function drawFrame(){
+  const r = fit(cv), W = r.width, H = r.height, B = board(W), jy = H - 96, pps = 160 + speed * 70;
+  g2.fillStyle = '#0b0e10'; g2.fillRect(0,0,W,H);
+  g2.fillStyle = '#12171b'; g2.fillRect(B.x, 0, B.w, H);
+  for (let l = 0; l < 4; l++) {
+    if (pressed[l]) { const gr = g2.createLinearGradient(0, jy, 0, jy - 260); gr.addColorStop(0, 'rgba(255,210,63,.28)'); gr.addColorStop(1, 'rgba(255,210,63,0)'); g2.fillStyle = gr; g2.fillRect(B.x + l*B.lw, jy - 260, B.lw, 260); }
+    g2.fillStyle = '#20272d'; g2.fillRect(B.x + l*B.lw, 0, 1, H);
+  }
+  g2.fillRect(B.x + B.w, 0, 1, H);
+  const playing = G && !G.over;
+  let t = playing ? now() : (song ? previewTime() : 0);
+  const notes = playing ? G.notes : (song && chartKey ? notesOf(chartKey) : []);
+  if (playing) autoAndMiss(t);
+  if (playing) {   // 초 눈금: 노트와 함께 내려와서 그 노트가 몇 초인지 바로 읽을 수 있다
+    g2.font = '600 12px "IBM Plex Sans KR",sans-serif'; g2.textAlign = 'left';
+    for (let s = Math.max(0, Math.ceil(t)); s <= G.end; s++) {
+      const y = jy - (s - t) * pps; if (y < 70) break;
+      g2.fillStyle = 'rgba(154,167,176,.22)'; g2.fillRect(B.x, y, B.w, 1);
+      g2.fillStyle = '#7d8a94'; g2.fillText(Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'), B.x + 5, y - 5);
+    }
+  }
+  const DD = song && diffOf(), mxOn = !!(DD && DD._A);
+  if (mxOn) { g2.save(); g2.setLineDash([5, 4]); g2.strokeStyle = '#ff9a8a'; g2.lineWidth = 2;
+    for (const d of (mob ? DD.delm : DD.del)) { const y = jy - (d[0] - t) * pps; if (y < -20 || y > H + 20) continue; g2.strokeRect(B.x + d[1]*B.lw + 6, y - 8, B.lw - 12, 16); }
+    g2.restore(); }
+  for (const n of notes) {
+    const y = jy - (n.t - t) * pps;
+    if (y < -40) break;
+    const yEnd = jy - (n.t + n.len - t) * pps;
+    if (yEnd > H + 20) continue;
+    if (n.done && !n.hold && !(n.len > 0 && n.res === 'hold')) continue;
+    const x = B.x + n.lane*B.lw + 5, w = B.lw - 10, mk = mxOn && Math.round(n.t*1000), kd = mxOn && DD.kind && DD.kind[mk], col = kd ? ({legato:'#22d3ee', self:'#4ade80', flow:'#facc15', hold:'#fb923c', vote:'#f472b6'})[kd] : mxOn && DD._A.has(mk) ? '#4ade80' : mxOn && DD._M.has(mk) ? '#b48cff' : laneCol(n.lane);
+    if (n.len > 0) {
+      const top = yEnd, bot = n.hold ? jy : y;
+      g2.fillStyle = n.lane === 0 || n.lane === 3 ? 'rgba(255,107,74,.38)' : 'rgba(223,240,246,.32)';
+      g2.fillRect(x + w*.2, top, w*.6, Math.max(0, bot - top));
+    }
+    if (!n.hold) { g2.fillStyle = col; rr(x, y - 9, w, 18, 5); }
+    else { g2.fillStyle = col; rr(x, jy - 9, w, 18, 5); }
+  }
+  g2.fillStyle = '#ffd23f'; g2.fillRect(B.x, jy, B.w, 3);
+  g2.font = '600 13px "IBM Plex Sans KR",sans-serif'; g2.textAlign = 'center';
+  ['D','F','J','K'].forEach((k,l) => { g2.fillStyle = pressed[l] ? '#ffd23f' : '#5d6a74'; g2.fillText(k, B.x + l*B.lw + B.lw/2, jy + 34); });
+  const pn = performance.now();
+  fx = fx.filter(f => pn - f.at < 220);
+  for (const f of fx) { const a = 1 - (pn - f.at)/220; g2.strokeStyle = `rgba(255,210,63,${a})`; g2.lineWidth = 3; g2.beginPath(); g2.arc(B.x + f.lane*B.lw + B.lw/2, jy, 14 + (1-a)*26, 0, 7); g2.stroke(); }
+  if (playing || (G && G.over)) hud(W, H, B, jy, pn);
+  else overlay(W, H);
+  if (playing) { scheduleTicks(); warn(W, H); }
+  if (playing && t > G.end) finish();
+  drawTL();
+}
+function warn(W, H){
+  let m = '';
+  if (G.rec) m = `주인공 소리에 맞춰 탭 · ${G.rec.length}번 · 끝나면 정지`;
+  else if (!G.notes.length) m = '이 시작 위치 뒤에는 노트가 없어요. "처음"을 눌러 주세요';
+  else if (performance.now() - G.p0 > 1500 && ctx.currentTime - G.c0 < .2) m = '소리가 시작되지 않았어요. 정지 후 다시 눌러 주세요';
+  if (!m) return;
+  g2.textAlign = 'center'; g2.fillStyle = '#ffd23f'; g2.font = '600 15px "IBM Plex Sans KR",sans-serif'; g2.fillText(m, W/2, H/2 - 60);
+}
+function rr(x,y,w,h,r){ g2.beginPath(); g2.roundRect(x,y,w,h,r); g2.fill(); }
+function previewTime(){ const n = song.charts[ck(chartKey)]; if (!n || !n.length) return 0; const s = song.sections.find(s => s.label === (song.sections[1]||song.sections[0]).label) || song.sections[0]; return (song.preview || s.start) - .3; }
+function autoAndMiss(t){
+  for (const n of G.notes) {
+    if (n.t > t + .2) break;
+    if (G.auto && !n.done && t >= n.t) { n.done = true; judge(n, 0); pressed[n.lane] = 1; setTimeout(() => pressed[n.lane] = 0, n.len > 0 ? n.len*1000 : 70); if (n.len > 0) { n.hold = true; n.res = 'hold'; } }
+    if (!n.done && t - n.t > WIN.o) { n.done = true; G.cnt.m++; G.combo = 0; judgeTxt = {k:'m', at:performance.now()}; if (n.len > 0) G.cnt.m++; }
+    if (n.hold && t >= n.t + n.len) { n.hold = false; if (G.auto) judge(n, 0); else judge(n, 0); }
+  }
+}
+function stats(){ const c = G.cnt, tot = c.p + c.g + c.o + c.m || 1; return {acc:(c.p + c.g*.7 + c.o*.4) / tot * 100, tot}; }
+function hud(W, H, B, jy, pn){
+  const s = stats();
+  g2.textAlign = 'left'; g2.fillStyle = '#eef3f5'; g2.font = '700 22px "IBM Plex Sans KR",sans-serif';
+  g2.fillText(s.acc.toFixed(2) + '%', 16, 34);
+  g2.font = '400 13px "IBM Plex Sans KR",sans-serif'; g2.fillStyle = '#9aa7b0';
+  g2.fillText(G.rec ? '주인공 따라 치기 녹음' : G.auto ? '자동 재생' : chartName(chartKey), 16, 54);
+  if (G.combo > 1) { g2.textAlign = 'center'; g2.fillStyle = '#eef3f5'; g2.font = '700 44px "IBM Plex Sans KR",sans-serif'; g2.fillText(G.combo, W/2, jy - 220); }
+  if (judgeTxt && pn - judgeTxt.at < 450) { const m = {p:['PERFECT','#ffd23f'], g:['GREAT','#5fd39a'], o:['GOOD','#7cc7ff'], m:['MISS','#ff6b4a']}[judgeTxt.k]; g2.textAlign = 'center'; g2.fillStyle = m[1]; g2.font = '700 22px "IBM Plex Sans KR",sans-serif'; g2.fillText(m[0], W/2, jy - 170); }
+  const p = Math.min(1, Math.max(0, now() / G.end)); g2.fillStyle = '#ffd23f'; g2.fillRect(0, 0, W * p, 3);
+  { const tt = Math.max(0, Math.min(G.end, now())); g2.textAlign = 'right'; g2.fillStyle = '#eef3f5'; g2.font = '700 22px "IBM Plex Sans KR",sans-serif'; g2.fillText(Math.floor(tt/60) + ':' + String(Math.floor(tt%60)).padStart(2,'0'), W - 16, 34); }
+  if (G.over && G.result) result(W, H);
+}
+function finish(){ stop(); if (G.rec) { G = null; return; } const s = stats(); const m = G.offs.length ? G.offs.reduce((a,b)=>a+b,0) / G.offs.length * 1000 : 0; G.result = {...s, mean:m}; }
+function result(W, H){
+  const r = G.result, c = G.cnt;
+  g2.fillStyle = 'rgba(11,14,16,.86)'; g2.fillRect(0, 0, W, H);
+  g2.textAlign = 'center'; g2.fillStyle = '#eef3f5'; g2.font = '700 40px "IBM Plex Sans KR",sans-serif';
+  g2.fillText(r.acc.toFixed(2) + '%', W/2, H/2 - 40);
+  g2.font = '400 15px "IBM Plex Sans KR",sans-serif'; g2.fillStyle = '#9aa7b0';
+  g2.fillText(`PERFECT ${c.p} · GREAT ${c.g} · GOOD ${c.o} · MISS ${c.m} · 최대 콤보 ${G.max}`, W/2, H/2);
+  g2.fillText(`평균 ${r.mean >= 0 ? '+' : ''}${r.mean.toFixed(0)}ms (${r.mean > 8 ? '늦게 침' : r.mean < -8 ? '빠르게 침' : '정확'}) · 오른쪽 패널에서 점수를 남겨 주세요`, W/2, H/2 + 26);
+}
+function overlay(W, H){
+  g2.fillStyle = 'rgba(11,14,16,.55)'; g2.fillRect(0, 0, W, H);
+  g2.textAlign = 'center'; g2.fillStyle = '#eef3f5'; g2.font = '700 22px "IBM Plex Sans KR",sans-serif';
+  g2.fillText(audioBuf ? '탭하거나 Space 로 시작' : '곡 불러오는 중…', W/2, H/2 - 8);
+  if (seek > 0) { g2.font = '600 14px "IBM Plex Sans KR",sans-serif'; g2.fillStyle = '#ffd23f'; g2.fillText(`${$('#seekv').textContent}부터 시작`, W/2, H/2 - 40); }
+  g2.font = '400 14px "IBM Plex Sans KR",sans-serif'; g2.fillStyle = '#9aa7b0';
+  if (song && chartKey) { const n = song.charts[ck(chartKey)]; g2.fillText(revealed ? `${chartName(chartKey)} · 노트 ${n.length}개 · 롱노트 ${n.filter(x=>x[2]>0).length}개` : chartName(chartKey), W/2, H/2 + 18); }
+}
+
+// ---------- 정답 공개 + 구간 그림 ----------
+$('#reveal').onclick = () => {
+  revealed = !revealed;
+  $('#revealOut').hidden = !revealed;
+  $('#reveal').textContent = revealed ? '다시 가리기' : '어느 채보가 어느 방식인지 보기';
+  $('#revealTxt').textContent = song.blind.map((b,j) => `채보 ${j+1} = ${METHOD_KO[b.method]}`).join(' · ');
+  $('#legend').innerHTML = Object.keys(LEAD_COL).map(k => `<span><i style="background:${LEAD_COL[k]}"></i>${LEAD_KO[k]}</span>`).join('') + '<span>위 띠: 구간별 주인공 소리 · 아래: 채보별 노트 밀도</span>';
+  const ex = Object.keys(song.charts).filter(k => !['M','MH','MR','MR2','MR3','MR4','MV','MV2','ML','MF','AI','MX'].includes(k) && !k.endsWith('-m') && !song.blind.some(b => b.key === k));
+  $('#extra').innerHTML = ex.map(k => `<button data-k="${k}">${({'C-easy':'C 쉬움','C-normal':'C 보통','C-hard':'C 어려움'})[k] || esc(k)}</button>`).join('');
+  $('#extra').querySelectorAll('button').forEach(b => b.onclick = () => pickChart(b.dataset.k));
+  $('#rateName').textContent = chartName(chartKey);
+};
+function drawTL(){
+  if (!revealed || !song) return;
+  const c = $('#tl'), r = fit(c), x = c.getContext('2d'), W = r.width, D = song.duration;
+  x.clearRect(0, 0, W, r.height);
+  for (const s of song.sections) { x.fillStyle = LEAD_COL[s.lead] || '#555'; x.fillRect(s.start / D * W, 0, Math.max(1, (s.end - s.start) / D * W - 2), 12); }
+  song.blind.forEach((b, j) => {
+    const ns = song.charts[ck(b.key)], bins = new Array(120).fill(0);
+    ns.forEach(n => bins[Math.min(119, Math.floor(n[0] / D * 120))]++);
+    const mx = Math.max(...bins, 1);
+    x.fillStyle = b.key === chartKey ? '#eef3f5' : '#56636d';
+    bins.forEach((v, i) => { const h = v / mx * 11; x.fillRect(i / 120 * W, 18 + j*12 + (11 - h), W/120 - 1, h); });
+  });
+  if (G && !G.over) { x.fillStyle = '#ffd23f'; x.fillRect(now() / D * W, 0, 2, r.height); }
+}
+
+// ---------- 점수 저장 ----------
+let db = null, uid = null, cur = {lead:0, feel:0};
+function stars(el, key){
+  el.innerHTML = [1,2,3,4,5].map(v => `<button data-v="${v}" aria-label="${v}점">${v}</button>`).join('');
+  el.querySelectorAll('button').forEach(b => b.onclick = () => { cur[key] = +b.dataset.v; paint(); });
+}
+function paint(){ ['lead','feel'].forEach(k => document.querySelectorAll(`#s${k[0].toUpperCase()+k.slice(1)} button`).forEach(b => b.classList.toggle('on', +b.dataset.v === cur[k]))); }
+stars($('#sLead'), 'lead'); stars($('#sFeel'), 'feel');
+const docId = () => `${uid || 'local'}__${song.id}__${ck(chartKey)}`;
+async function loadRating(){
+  cur = {lead:0, feel:0}; $('#memo').value = ''; $('#savedTxt').textContent = ''; paint();
+  if (!song || !chartKey) return;
+  let d = null;
+  try { if (db && uid) { const s = await db.collection('ratings').doc(docId()).get(); d = s.exists ? s.data() : null; } } catch(e) {}
+  if (!d) { try { d = JSON.parse(store('r_' + docId()) || 'null'); } catch(e) {} }
+  if (d) { cur = {lead:d.lead||0, feel:d.feel||0}; $('#memo').value = d.memo || ''; $('#savedTxt').textContent = '저장된 점수'; paint(); }
+}
+$('#save').onclick = async () => {
+  const b = song.blind.find(b => b.key === chartKey); if (!b) return;
+  const rec = {song:song.id, chart:chartKey, two_thumb:mob, method:b.method, lead:cur.lead, feel:cur.feel, memo:$('#memo').value.slice(0,400), at:new Date().toISOString()};
+  store('r_' + docId(), JSON.stringify(rec));
+  try { if (db && uid) { await db.collection('ratings').doc(docId()).set(rec); $('#savedTxt').textContent = '저장했어요'; return; } } catch(e) {}
+  $('#savedTxt').textContent = '이 브라우저에만 저장했어요';
+};
+(async () => {
+  try {
+    const u = await window.claude?.use?.('user'); if (u) uid = await u.id();
+    db = await window.claude?.use?.('db');
+    if (song) loadRating();
+  } catch(e) {}
+  try { await recoverTaps();
+  } catch(e) {}
+})();
+requestAnimationFrame(draw);
+}
+</script>
+
+</body></html>
