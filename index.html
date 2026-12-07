@@ -76,12 +76,12 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 </div>
 
 <script>
-const DIFF = [["EZ","이지","--ez"],["NM","노멀","--nm"],["HD","하드","--hd"],["VH","베리하드","--vh"]];
+const DIFF = [["EZ","이지","--ez"],["NM","노멀","--nm"],["HD","하드","--hd"],["VH","베리하드","--vh"],["RB","알투비트 학습 최고","--vh"]];
 const LANEC = ["#38e1ff","#a78bfa","#a78bfa","#38e1ff"];
 const W = {p:.045, g:.09, o:.135};            // 판정 창(초): 퍼펙트·그레이트·굿, 그 밖은 미스
 const $ = s => document.querySelector(s);
 const cv = $("#cv"), c2 = cv.getContext("2d", {alpha: false, desynchronized: true});
-let DATA, song, diff = "NM", speed = +(localStorage.ac_speed || 5), offset = +(localStorage.ac_off || 0);
+let DATA, song, diff = "NM", speed = Math.min(30, +(localStorage.ac_speed || 5)), offset = +(localStorage.ac_off || 0);
 let ctx, buf, src, G = null, raf = 0;
 
 fetch("charts.json").then(r => r.json()).then(d => { DATA = d; buildList(); pick(DATA.songs[0]); });
@@ -99,7 +99,9 @@ function pick(s){
   song = s; document.querySelectorAll(".song").forEach(e => e.classList.toggle("on", e.dataset.id === s.id));
   $("#sTitle").textContent = s.title; $("#sMeta").textContent = `${s.group} · ${fmt(s.duration)} · ${Math.round(s.bpm)} BPM`;
   const D = $("#diffs"); D.innerHTML = "";
+  if (!s.charts[diff]) diff = "NM";
   for (const [k, nm, c] of DIFF){
+    if (!s.charts[k]) continue;
     const n = s.charts[k].length, el = document.createElement("div");
     el.className = "df" + (k === diff ? " on" : ""); el.style.setProperty("--c", `var(${c})`);
     el.innerHTML = `<b>${nm}</b><span>${n}노트 · 초당 ${(n / s.duration).toFixed(1)}</span>`;
@@ -108,7 +110,12 @@ function pick(s){
 }
 function fmt(t){ t = Math.max(0, Math.floor(t)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; }
 function showSet(){ $("#spv").textContent = speed.toFixed(1); $("#ofv").textContent = offset; localStorage.ac_speed = speed; localStorage.ac_off = offset; }
-document.querySelectorAll("[data-sp]").forEach(b => b.onclick = () => { speed = Math.min(10, Math.max(1, speed + .5 * b.dataset.sp)); showSet(); });
+// 배속 1~30: 10배속까지는 0.5씩, 그 위는 1씩. 길게 누르면 계속 바뀜
+const spStep = d => { const st = (d > 0 ? speed >= 10 : speed > 10) ? 1 : .5; speed = Math.min(30, Math.max(1, Math.round((speed + st * d) * 2) / 2)); showSet(); };
+document.querySelectorAll("[data-sp]").forEach(b => { let tm = 0, iv = 0; const d = +b.dataset.sp;
+  const stop = () => { clearTimeout(tm); clearInterval(iv); };
+  b.addEventListener("pointerdown", e => { e.preventDefault(); spStep(d); tm = setTimeout(() => { iv = setInterval(() => spStep(d), 70); }, 350); });
+  ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, stop)); });
 document.querySelectorAll("[data-of]").forEach(b => b.onclick = () => { offset += +b.dataset.of; showSet(); });
 showSet();
 const HITS = ["끔", "하이햇", "박수", "스틱", "드럼", "톡"];
